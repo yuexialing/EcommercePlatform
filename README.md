@@ -2,7 +2,7 @@
 
 EcommercePlatform 是一个面向电商场景的全栈练习项目。第一轮以 TodoList 为业务载体，练习 HTTP 接口、Spring Boot、MySQL、JWT 鉴权与前后端协作；后续轮次会继续迭代商品、购物车、订单和支付模块。
 
-> 当前进度：第一轮已完成。应用代码、接口文档和测试都在 `demo/`，完整说明见 [demo/README.md](demo/README.md)。
+> 当前进度：第一轮已完成。应用代码和测试在 `demo/`，接口文档在 `docs/`，完整说明见 [demo/README.md](demo/README.md)。
 
 ## 本轮功能
 
@@ -59,8 +59,9 @@ EcommercePlatform/
 │  │  ├─ mapper/                  # MyBatis XML
 │  │  └─ static/index.html        # 网页入口
 │  ├─ src/test/java/              # 单元、接口、鉴权、安全契约测试
-│  ├─ docs/EcommercePlatform.apifox.json
 │  └─ README.md                   # 完整运行、接口、测试与设计说明
+├─ docs/
+│  └─ EcommercePlatform.apifox.json  # Apifox 项目数据：接口 + 调试用例
 ├─ sql/                           # 空库重建脚本
 └─ README.md
 ```
@@ -162,7 +163,7 @@ BUILD SUCCESS
 
 ## 接口文档与调试
 
-- Apifox 项目数据：`demo/docs/EcommercePlatform.apifox.json`，包含 13 个接口和 77 个调试用例。在 Apifox 中选择“导入项目数据”，该文件不是 OpenAPI 文件。
+- Apifox 项目数据：`docs/EcommercePlatform.apifox.json`，包含 13 个接口和 77 个调试用例。在 Apifox 中选择“导入项目数据”，该文件不是 OpenAPI 文件。
 - 更完整的数据库、接口、测试、安全和故障排查说明：`demo/README.md`。
 
 Apifox 导出文件中的账号、密码和 token 均为本机测试数据，导入后请替换为自己的环境数据，不要用于生产环境。

@@ -64,7 +64,6 @@ demo/
 ├─ pom.xml
 ├─ mvnw
 ├─ mvnw.cmd
-├─ docs/EcommercePlatform.apifox.json  # Apifox 项目数据：接口 + 调试用例
 ├─ src/main/java/com/example/demo/
 │  ├─ DemoApplication.java      # 启动类
 │  ├─ controller/               # AuthController、UserController、TodoController
@@ -94,6 +93,8 @@ demo/
 ```
 
 仓库根目录还有 `sql/schema.sql`，用于空库重建（会 `DROP TABLE`），不在上面的 `demo/` 树内；后文按 `demo/` 为根写成 `../sql/schema.sql`。
+
+Apifox 项目数据在仓库根目录的 `docs/EcommercePlatform.apifox.json`，从 `demo/` 下引用时写作 `../docs/EcommercePlatform.apifox.json`。
 
 ## 4. 本地运行
 
@@ -568,7 +569,7 @@ MySQL（users / todos）
 
 ### 10.1 文档入口
 
-- Apifox 项目数据（接口 + 调试用例）：`docs/EcommercePlatform.apifox.json`
+- Apifox 项目数据（接口 + 调试用例）：`../docs/EcommercePlatform.apifox.json`
 - 内容：13 个接口，77 条调试用例（15 条正向、62 条负向），按 `Auth`、`Users`、`Todos` 分组。
 - 导入方式：Apifox → 团队项目 → 导入项目 → 选择该文件；已有项目可用“项目设置 → 导入数据”选择 Apifox 格式。
 - 该文件是 Apifox 项目格式，不是 OpenAPI；导入后不能再按 OpenAPI 方式使用。
@@ -658,4 +659,4 @@ cd demo
 - [x] 接口文档：Apifox 共享链接、`接口文档.md`、`接口文档.html`
 - [x] 自动化测试：`src/test/java`
 - [ ] Dockerfile / compose.yaml（选学，未做）
-- [x] Apifox 项目数据（接口 + 调试用例）：`docs/EcommercePlatform.apifox.json`（77 条用例）
+- [x] Apifox 项目数据（接口 + 调试用例）：`../docs/EcommercePlatform.apifox.json`（77 条用例）
