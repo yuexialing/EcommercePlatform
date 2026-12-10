@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>Browser Smoke - Todo API</title>
+  <style>
+    body { font-family: Consolas, monospace; margin: 24px; background: #111; color: #eee; }
+    h1 { font-size: 18px; }
+    table { border-collapse: collapse; margin-top: 12px; }
+    td, th { border: 1px solid #444; padding: 4px 10px; font-size: 13px; }
+    .PASS { color: #4ade80; }
+    .FAIL { color: #f87171; }
+    #summary { margin-top: 12px; font-weight: bold; }
+  </style>
+</head>
+<body>
+<h1>浏览器端接口冒烟（真实 fetch + 断言）</h1>
+<p>页面由独立静态服务器提供，跨域调用 <code>http://127.0.0.1:8080</code>；结果写入 DOM，供 headless 浏览器抓取。</p>
+<table id="results"><thead><tr><th>#</th><th>断言</th><th>结果</th><th>实际</th></tr></thead><tbody></tbody></table>
+<div id="summary">RUNNING</div>
+<script>
+const BASE = 'http://127.0.0.1:8080';
+const rows = [];
+let pass = 0, fail = 0;
+
+function check(name, ok, actual) {
+  rows.push({ name, ok, actual });
+  if (ok) pass++; else fail++;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td>${rows.length}</td><td>${name}</td>` +
+    `<td class="${ok ? 'PASS' : 'FAIL'}">${ok ? 'PASS' : 'FAIL'}</td>` +
+    `<td>${String(actual).replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))}</td>`;
+  document.querySelector('#results tbody').appendChild(tr);
+}
+
+async function api(method, path, body, token) {
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+  const res = await fetch(BASE + path, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  let json = null;
+  try { json = await res.json(); } catch (e) { /* non-json */ }
+  return { status: res.status, json };
+}
+
+(async () => {
+  const token = Date.now();
+  const name = 'browser_' + token;
+  const pwd = '123456';
+  try {
+    let r = await api('POST', '/api/users', { name, password: pwd });
+    check('注册新用户成功', r.status === 200 && r.json.code === 200, `HTTP ${r.status} / code ${r.json && r.json.code}`);
+
+    r = await api('POST', '/api/users', { name, password: pwd });
+    check('重复注册返回 409 且提示“用户名已存在”',
+      r.json && r.json.code === 409 && r.json.message === '用户名已存在',
+      `code ${r.json && r.json.code} / ${r.json && r.json.message}`);
+
+    r = await api('POST', '/api/auth/login', { name, password: 'wrong-pwd' });
+    check('错误密码返回 HTTP 401 + code 401',
+      r.status === 401 && r.json.code === 401,
+      `HTTP ${r.status} / code ${r.json && r.json.code} / ${r.json && r.json.message}`);
+
+    r = await api('POST', '/api/auth/login', { name, password: pwd });
+    const jwt = r.json && r.json.data;
+    check('登录成功返回三段式 JWT', r.status === 200 && typeof jwt === 'string' && jwt.split('.').length === 3,
+      `HTTP ${r.status} / token=${jwt ? jwt.slice(0, 18) + '…' : null}`);
+
+    r = await api('POST', '/api/todos', { title: '  浏览器待办  ', content: '来自真实浏览器' }, jwt);
+    const todoId = r.json && r.json.data && r.json.data.id;
+    check('创建待办成功且标题去空格、status=false',
+      r.json && r.json.code === 200 && r.json.data.title === '浏览器待办' && r.json.data.status === false && todoId > 0,
+      `code ${r.json && r.json.code} / id ${todoId} / title ${r.json && r.json.data && r.json.data.title}`);
+
+    r = await api('POST', '/api/todos', { title: '   ', content: 'x' }, jwt);
+    check('非法标题返回 code 400“标题不能为空”',
+      r.json && r.json.code === 400 && r.json.message === '标题不能为空',
+      `code ${r.json && r.json.code} / ${r.json && r.json.message}`);
+
+    r = await api('GET', '/api/todos', undefined, jwt);
+    const list = (r.json && r.json.data && r.json.data.list) || [];
+    check('列表能查到刚创建的数据且不返回 userId',
+      r.json.code === 200 && list.some(x => x.id === todoId) && !('userId' in (list[0] || {})),
+      `total ${r.json.data.total} / list ${list.length}`);
+
+    r = await api('GET', '/api/todos/' + todoId, undefined, jwt);
+    check('详情返回同一条待办', r.json.code === 200 && r.json.data.id === todoId,
+      `code ${r.json.code} / id ${r.json.data && r.json.data.id}`);
+
+    r = await api('PUT', '/api/todos/' + todoId, { status: true }, jwt);
+    check('更新状态为已完成', r.json.code === 200 && r.json.data.status === true,
+      `code ${r.json.code} / status ${r.json.data && r.json.data.status}`);
+
+    r = await api('GET', '/api/todos');
+    check('无 token 访问受保护接口返回 HTTP 401',
+      r.status === 401 && r.json.code === 401,
+      `HTTP ${r.status} / code ${r.json && r.json.code} / ${r.json && r.json.message}`);
+
+    r = await api('POST', '/api/auth/logout', undefined, jwt);
+    check('退出成功', r.json.code === 200, `code ${r.json && r.json.code}`);
+
+    r = await api('GET', '/api/users/me', undefined, jwt);
+    check('退出后旧 token 再访问返回 HTTP 401',
+      r.status === 401 && r.json.code === 401,
+      `HTTP ${r.status} / code ${r.json && r.json.code} / ${r.json && r.json.message}`);
+
+    r = await api('POST', '/api/auth/login', { name, password: pwd });
+    const jwt2 = r.json && r.json.data;
+    check('退出后重新登录成功', r.status === 200 && typeof jwt2 === 'string', `HTTP ${r.status}`);
+
+    r = await api('GET', '/api/todos/' + todoId, undefined, jwt2);
+    check('重新登录后数据仍在（数据保留）', r.json.code === 200 && r.json.data.id === todoId,
+      `code ${r.json.code} / id ${r.json.data && r.json.data.id}`);
+
+    r = await api('DELETE', '/api/todos/' + todoId, undefined, jwt2);
+    check('删除待办成功', r.json.code === 200, `code ${r.json && r.json.code}`);
+
+    r = await api('GET', '/api/todos/' + todoId, undefined, jwt2);
+    check('删除后再查返回 404', r.json.code === 404, `code ${r.json && r.json.code} / ${r.json && r.json.message}`);
+
+    r = await api('DELETE', '/api/users/me', undefined, jwt2);
+    check('注销测试账号成功（清理数据）', r.json.code === 200, `code ${r.json && r.json.code}`);
+  } catch (e) {
+    check('脚本异常', false, String(e));
+  }
+
+  const total = pass + fail;
+  const summary = `TOTAL ${total}: PASS ${pass} / FAIL ${fail}`;
+  document.getElementById('summary').textContent = summary;
+  document.title = (fail === 0 ? 'BROWSER-SMOKE PASS ' : 'BROWSER-SMOKE FAIL ') + summary;
+  const pre = document.createElement('pre');
+  pre.id = 'browser-summary';
+  pre.textContent = JSON.stringify({ summary, rows }, null, 2);
+  document.body.appendChild(pre);
+})();
+</script>
+</body>
+</html>

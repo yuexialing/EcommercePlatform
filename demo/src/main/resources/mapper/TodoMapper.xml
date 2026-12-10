@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.example.demo.mapper.TodoMapper">
+    <!--公共列清单-->
+    <sql id="Base_Column_List">
+        id, user_id, title, content, status, due_at, created_at, updated_at
+    </sql>
+
+    <!--公共查询条件:列表和计数共用,保证两者条件一致-->
+    <sql id="Condition_Where">
+        <where>
+            user_id = #{userId}
+            <if test="status != null">
+                AND status = #{status}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (title LIKE CONCAT('%', #{keyword}, '%')
+                  OR content LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="createdFrom != null">
+                AND created_at &gt;= #{createdFrom}
+            </if>
+            <if test="createdTo != null">
+                AND created_at &lt;= #{createdTo}
+            </if>
+            <if test="dueFrom != null">
+                AND due_at &gt;= #{dueFrom}
+            </if>
+            <if test="dueTo != null">
+                AND due_at &lt;= #{dueTo}
+            </if>
+            <if test="overdue != null and overdue">
+                AND status = 0 AND due_at IS NOT NULL AND due_at &lt; #{now}
+            </if>
+        </where>
+    </sql>
+
+    <select id="findById" resultType="com.example.demo.entity.Todo">
+        SELECT <include refid="Base_Column_List"/>
+        FROM todos
+        WHERE id = #{id}
+    </select>
+
+    <select id="findByCondition" resultType="com.example.demo.entity.Todo">
+        SELECT <include refid="Base_Column_List"/>
+        FROM todos
+        <include refid="Condition_Where"/>
+        ORDER BY
+        <choose>
+            <when test="sort == 'due'">(due_at IS NULL) ASC, due_at</when>
+            <when test="sort == 'updated'">updated_at</when>
+            <when test="sort == 'title'">title</when>
+            <when test="sort == 'id'">id</when>
+            <otherwise>created_at</otherwise>
+        </choose>
+        <choose>
+            <when test="order == 'asc'">ASC</when>
+            <otherwise>DESC</otherwise>
+        </choose>
+        <!--稳定排序:主排序列相同时按 id 兜底,避免翻页重复或漏数据-->
+        <if test="sort != 'id'">, id DESC</if>
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countByCondition" resultType="int">
+        SELECT COUNT(*)
+        FROM todos
+        <include refid="Condition_Where"/>
+    </select>
+
+    <insert id="insertTodo" parameterType="com.example.demo.entity.Todo"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO todos (user_id, title, content, status, due_at)
+        VALUES (#{userId}, #{title}, #{content}, #{status}, #{dueAt})
+    </insert>
+
+    <!--动态更新:传了哪个字段就改哪个;clearDue=true 时会把截止时间置空-->
+    <update id="updateTodo" parameterType="com.example.demo.entity.Todo">
+        UPDATE todos
+        <set>
+            <if test="title != null">title = #{title},</if>
+            <if test="content != null">content = #{content},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="dueAt != null">due_at = #{dueAt},</if>
+            <if test="clearDue != null and clearDue">due_at = NULL,</if>
+        </set>
+        WHERE id = #{id} AND user_id = #{userId}
+    </update>
+
+    <!--删除限定 user_id,越权时影响行数为 0-->
+    <delete id="deleteTodo">
+        DELETE FROM todos WHERE id = #{id} AND user_id = #{userId}
+    </delete>
+
+    <delete id="deleteByUserId" parameterType="int">
+        DELETE FROM todos WHERE user_id = #{userId}
+    </delete>
+
+</mapper>

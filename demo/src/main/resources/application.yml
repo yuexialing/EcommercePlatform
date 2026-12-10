@@ -1,0 +1,35 @@
+#配置数据库
+#敏感项一律走环境变量,仓库里只保留占位符,不提供默认密码。
+#本地运行前先设置:
+#  $env:DB_USERNAME='<数据库用户名>'
+#  $env:DB_PASSWORD='<数据库密码>'
+#  $env:JWT_SECRET='<至少32字节的随机密钥>'
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/learn_backend?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  sql:
+    init:
+      mode: always
+mybatis:
+  #配置xml映射文件位置
+  mapper-locations: classpath:mapper/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    #用 SLF4J 输出 SQL
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+logging:
+  level:
+    root: info
+    #mapper 层默认 info:排查时临时调成 debug
+    com.example.demo.mapper: info
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+#JWT配置
+jwt:
+  #密钥至少32字节,必须由环境变量注入,不提供默认值
+  secret: ${JWT_SECRET}
+  #有效期:24小时(毫秒)
+  expiration: 86400000

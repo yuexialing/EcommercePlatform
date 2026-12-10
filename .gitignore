@@ -1,0 +1,28 @@
+# ---- 操作系统 / 编辑器 ----
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.iml
+
+# ---- 构建产物 ----
+**/target/
+*.class
+*.log
+!docs/testing/evidence/*.log
+
+# ---- 本地密钥与配置（示例文件除外） ----
+.env
+.env.*
+!.env.example
+*.local
+application-local.yml
+application-local.properties
+
+# ---- 本地数据库备份 / 临时 SQL ----
+backup/
+*.sql.bak
+
+# ---- DSH 工作区临时文件 ----
+.dsh-acl-report/
+.dsh-write-probe.txt

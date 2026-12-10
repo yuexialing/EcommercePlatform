@@ -1,0 +1,1302 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f7fb">
+<title>待办清单 · 轻盈地管理每一天</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%235b5bd6'/%3E%3Cpath d='M18 33l9 9 19-20' fill='none' stroke='white' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f6f7fb;
+    --surface:#ffffff;
+    --ink:#16181f;
+    --muted:#667085;
+    --line:#e6e8f0;
+    --brand:#5b5bd6;
+    --brand-dark:#4b4bc4;
+    --brand-soft:rgba(91,91,214,.12);
+    --ok:#12b76a;
+    --danger:#e5484d;
+    --warn:#d97706;
+    --radius:14px;
+    --shadow-sm:0 1px 2px rgba(16,24,40,.05);
+    --shadow-md:0 18px 40px -20px rgba(16,24,40,.25);
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:var(--font);
+    color:var(--ink);
+    background:
+      radial-gradient(1100px 560px at 8% -12%,rgba(91,91,214,.10),transparent 62%),
+      radial-gradient(900px 520px at 108% 2%,rgba(18,183,106,.08),transparent 58%),
+      var(--bg);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+  button{font-family:inherit;}
+  .hidden{display:none !important;}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+
+  /* ---------- 认证页 ---------- */
+  .auth{min-height:100vh;display:grid;place-items:center;padding:28px 20px;}
+  .auth-card{
+    width:min(420px,100%);
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:22px;
+    padding:36px 32px 26px;
+    box-shadow:var(--shadow-md);
+    animation:rise .5s cubic-bezier(.2,.7,.3,1) both;
+  }
+  .brand{display:flex;align-items:center;gap:11px;font-size:20px;font-weight:700;letter-spacing:.2px;}
+  .brand small{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.4px;text-transform:uppercase;margin-top:6px;}
+  .logo{
+    width:40px;height:40px;border-radius:13px;display:grid;place-items:center;color:#fff;
+    background:linear-gradient(135deg,#6d6df0,#4b4bc4);
+    box-shadow:0 8px 18px -8px rgba(91,91,214,.8);
+  }
+  .auth-sub{color:var(--muted);font-size:13.5px;margin:12px 0 24px;line-height:1.6;}
+
+  .seg{display:flex;gap:2px;background:#f0f1f6;border-radius:11px;padding:4px;margin-bottom:20px;}
+  .seg button{
+    flex:1;border:0;background:transparent;padding:9px 10px;border-radius:8px;
+    font-size:13.5px;color:var(--muted);cursor:pointer;transition:background .18s,color .18s,box-shadow .18s;
+  }
+  .seg button.active{background:#fff;color:var(--ink);font-weight:600;box-shadow:var(--shadow-sm);}
+
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:12.5px;font-weight:500;color:var(--muted);margin-bottom:6px;}
+  .input{
+    width:100%;height:44px;border:1px solid var(--line);border-radius:10px;
+    padding:0 12px;font:inherit;font-size:14px;color:var(--ink);background:#fbfbfd;
+    transition:border-color .18s,box-shadow .18s,background .18s;
+  }
+  .input::placeholder{color:#a3a9b8;}
+  .input:focus{outline:none;border-color:var(--brand);background:#fff;box-shadow:0 0 0 3px var(--brand-soft);}
+  textarea.input{height:auto;padding:10px 12px;line-height:1.55;resize:vertical;min-height:64px;}
+
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    height:44px;padding:0 18px;border-radius:10px;border:1px solid transparent;
+    font-size:14px;font-weight:600;cursor:pointer;transition:transform .12s,background .18s,border-color .18s,opacity .18s;
+  }
+  .btn:active{transform:translateY(1px);}
+  .btn:disabled{opacity:.55;cursor:not-allowed;transform:none;}
+  .btn.primary{width:100%;background:var(--brand);color:#fff;box-shadow:0 8px 18px -10px rgba(91,91,214,.9);}
+  .btn.primary:hover{background:var(--brand-dark);}
+  .btn.ghost{background:#fff;border-color:var(--line);color:var(--ink);font-weight:500;}
+  .btn.ghost:hover{border-color:#cfd3e0;background:#fafafd;}
+  .btn.small{height:36px;padding:0 13px;font-size:13px;border-radius:9px;}
+
+  .auth-hint{min-height:18px;font-size:12.5px;color:var(--danger);margin:10px 2px 0;line-height:1.5;}
+  .auth-hint.ok{color:var(--ok);}
+  .auth-foot{margin-top:22px;padding-top:16px;border-top:1px dashed var(--line);display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#98a0b0;}
+  .auth-foot code{background:#f0f1f6;border-radius:5px;padding:1px 5px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;color:#596080;}
+
+  /* ---------- 顶栏 ---------- */
+  .topbar{
+    position:sticky;top:0;z-index:20;
+    background:rgba(246,247,251,.82);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid rgba(230,232,240,.9);
+  }
+  .topbar-inner{max-width:1000px;margin:0 auto;padding:12px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+  .brand .logo{width:34px;height:34px;border-radius:11px;}
+  .brand .name{font-size:16px;}
+  .user-box{display:flex;align-items:center;gap:10px;}
+  .avatar{
+    width:32px;height:32px;border-radius:50%;display:grid;place-items:center;
+    color:#fff;font-size:13px;font-weight:700;background:linear-gradient(135deg,#7a7af5,#a855f7);
+    box-shadow:0 4px 10px -4px rgba(91,91,214,.7);
+  }
+  .user-name{font-size:13.5px;font-weight:600;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .icon-btn{
+    width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:#fff;
+    display:grid;place-items:center;color:#5c6478;cursor:pointer;transition:.18s;
+  }
+  .icon-btn:hover{color:var(--ink);border-color:#cfd3e0;background:#fafafd;}
+
+  /* ---------- 主区域 ---------- */
+  main{max-width:1000px;margin:26px auto 90px;padding:0 22px;}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-sm);}
+
+  .composer{padding:18px;margin-bottom:16px;animation:rise .45s cubic-bezier(.2,.7,.3,1) both;}
+  .composer .title-input{height:46px;font-size:15px;font-weight:500;border:0;border-bottom:1px solid transparent;background:transparent;padding:0 2px;box-shadow:none;}
+  .composer .title-input:focus{border-bottom-color:var(--brand);box-shadow:none;background:transparent;}
+  .composer textarea{min-height:58px;border:0;background:transparent;padding:8px 2px 0;box-shadow:none;resize:none;}
+  .composer textarea:focus{box-shadow:none;background:transparent;}
+  .composer-foot{display:flex;align-items:center;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid #f1f2f7;flex-wrap:wrap;}
+  .due-field{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);}
+  .due-field input{
+    height:34px;border:1px solid var(--line);border-radius:8px;background:#fbfbfd;
+    font:inherit;font-size:12.5px;color:var(--ink);padding:0 9px;
+  }
+  .due-field input:focus{outline:none;border-color:var(--brand);background:#fff;box-shadow:0 0 0 3px var(--brand-soft);}
+  .spacer{flex:1;}
+
+  .toolbar{display:flex;align-items:center;gap:10px;margin:18px 0 14px;flex-wrap:wrap;}
+  .seg.mini{margin:0;padding:3px;border-radius:9px;}
+  .seg.mini button{padding:7px 13px;font-size:12.5px;border-radius:7px;}
+  .search-wrap{position:relative;flex:1;min-width:180px;max-width:280px;}
+  .search-wrap .input{height:36px;font-size:13px;padding-left:34px;background:#fff;}
+  .search-wrap svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:#a3a9b8;pointer-events:none;}
+  .select{
+    height:36px;border:1px solid var(--line);border-radius:9px;background:#fff;color:#3f4658;
+    font:inherit;font-size:12.5px;padding:0 26px 0 11px;cursor:pointer;appearance:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2398a0b0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 9px center;
+  }
+  .select:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft);}
+  .switch{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:#4a5266;cursor:pointer;user-select:none;}
+  .switch input{position:absolute;opacity:0;width:0;height:0;}
+  .switch .track{width:34px;height:20px;border-radius:999px;background:#e2e5ee;position:relative;transition:background .2s;flex:none;}
+  .switch .track::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.2);transition:transform .2s;}
+  .switch input:checked + .track{background:var(--brand);}
+  .switch input:checked + .track::after{transform:translateX(14px);}
+  .switch input:focus-visible + .track{box-shadow:0 0 0 3px var(--brand-soft);}
+  .link-btn{border:0;background:transparent;color:var(--brand);font-size:12.5px;cursor:pointer;padding:6px 4px;border-radius:6px;}
+  .link-btn:hover{background:var(--brand-soft);}
+
+  /* ---------- 列表 ---------- */
+  .list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;}
+  .todo{
+    display:flex;align-items:flex-start;gap:13px;padding:15px 16px;
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow-sm);transition:border-color .18s,box-shadow .18s,transform .18s;
+    animation:rise .4s cubic-bezier(.2,.7,.3,1) both;
+    animation-delay:calc(var(--i,0) * 35ms);
+  }
+  .todo:hover{border-color:#d9dcea;box-shadow:0 10px 24px -16px rgba(16,24,40,.3);transform:translateY(-1px);}
+  .check{
+    flex:none;width:22px;height:22px;margin-top:1px;border-radius:50%;
+    border:1.5px solid #c9cedd;background:#fff;cursor:pointer;display:grid;place-items:center;
+    color:transparent;transition:all .18s;
+  }
+  .check:hover{border-color:var(--brand);background:var(--brand-soft);}
+  .check svg{width:12px;height:12px;}
+  .todo.done .check{background:linear-gradient(135deg,#6d6df0,#4b4bc4);border-color:transparent;color:#fff;}
+  .todo-body{flex:1;min-width:0;}
+  .todo-title{margin:0;font-size:14.5px;font-weight:600;line-height:1.45;word-break:break-word;transition:color .18s;}
+  .todo-content{margin:3px 0 0;font-size:13px;color:var(--muted);line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .todo.done .todo-title{color:#9aa1b2;text-decoration:line-through;text-decoration-color:#c4c9d6;}
+  .todo-meta{display:flex;align-items:center;gap:7px;margin-top:8px;flex-wrap:wrap;}
+  .chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#6b7285;background:#f3f4f9;border-radius:999px;padding:3px 9px;line-height:1.4;}
+  .chip.danger{color:#b42318;background:#feeceb;}
+  .chip svg{flex:none;}
+  .todo-actions{display:flex;gap:4px;opacity:0;transition:opacity .18s;flex:none;}
+  .todo:hover .todo-actions,.todo:focus-within .todo-actions{opacity:1;}
+  .mini-icon{
+    width:30px;height:30px;border-radius:8px;border:0;background:transparent;color:#8a91a3;
+    display:grid;place-items:center;cursor:pointer;transition:.15s;
+  }
+  .mini-icon:hover{background:#f0f1f6;color:var(--ink);}
+  .mini-icon.del.armed{background:#feeceb;color:var(--danger);}
+  .mini-icon:disabled{opacity:.5;cursor:not-allowed;}
+
+  .empty{
+    text-align:center;padding:52px 20px;border:1px dashed #dde0ea;border-radius:var(--radius);
+    color:var(--muted);background:rgba(255,255,255,.55);
+  }
+  .empty svg{color:#c3c8d6;margin-bottom:10px;}
+  .empty p{margin:0;font-size:13.5px;}
+  .empty p.sub{font-size:12.5px;color:#a3a9b8;margin-top:6px;}
+
+  .skeleton{display:flex;flex-direction:column;gap:10px;}
+  .sk-row{height:74px;border-radius:var(--radius);border:1px solid var(--line);background:linear-gradient(90deg,#f4f5f9 25%,#eceef5 37%,#f4f5f9 63%);background-size:400% 100%;animation:shimmer 1.3s ease infinite;}
+
+  .pager{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:18px;flex-wrap:wrap;}
+  .pager .meta{font-size:12.5px;color:#8a91a3;}
+  .pager .ctrl{display:flex;align-items:center;gap:8px;}
+  .pager .page-ind{font-size:12.5px;color:#4a5266;min-width:64px;text-align:center;font-variant-numeric:tabular-nums;}
+
+  /* ---------- 对话框 ---------- */
+  dialog{
+    border:0;padding:0;border-radius:18px;width:min(480px,calc(100vw - 32px));
+    box-shadow:0 30px 60px -20px rgba(16,24,40,.45);color:var(--ink);
+  }
+  dialog::backdrop{background:rgba(16,18,27,.42);backdrop-filter:blur(2px);}
+  .dialog-head{padding:20px 22px 0;}
+  .dialog-head h3{margin:0;font-size:16px;}
+  .dialog-head p{margin:5px 0 0;font-size:12.5px;color:var(--muted);}
+  .dialog-body{padding:16px 22px 4px;}
+  .dialog-foot{display:flex;justify-content:flex-end;gap:8px;padding:16px 22px 20px;}
+  .check-line{display:flex;align-items:center;gap:8px;font-size:13px;color:#4a5266;margin-top:4px;cursor:pointer;}
+
+  /* ---------- 账户设置 ---------- */
+  .user-chip{
+    display:flex;align-items:center;gap:9px;min-width:0;padding:4px 9px 4px 4px;
+    border:1px solid transparent;border-radius:999px;background:transparent;color:var(--ink);
+    cursor:pointer;transition:background .18s,border-color .18s,box-shadow .18s;
+  }
+  .user-chip:hover{background:#fff;border-color:var(--line);box-shadow:var(--shadow-sm);}
+  .user-chip:focus-visible{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft);}
+  .user-chip .avatar{flex:none;}
+  .user-chip .chevron{flex:none;color:#a3a9b8;transition:transform .18s,color .18s;}
+  .user-chip:hover .chevron{color:#667085;transform:translateY(1px);}
+  .user-chip .user-name{text-align:left;}
+
+  #profile-dialog{width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);}
+  .profile-head{position:relative;padding-right:60px;}
+  .profile-head .dialog-x{position:absolute;right:18px;top:18px;}
+  .profile-body{max-height:calc(100vh - 238px);overflow-y:auto;padding-bottom:0;}
+  .profile-hero{
+    display:flex;align-items:center;gap:14px;padding:14px;margin-bottom:20px;
+    border:1px solid var(--line);border-radius:14px;
+    background:linear-gradient(135deg,rgba(91,91,214,.11),rgba(168,85,247,.06) 55%,#fff);
+  }
+  .avatar.lg{width:54px;height:54px;border-radius:16px;font-size:20px;box-shadow:0 10px 22px -10px rgba(91,91,214,.85);}
+  .profile-identity{min-width:0;}
+  .profile-identity strong{display:block;font-size:16px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .profile-identity span{display:block;margin-top:2px;font-size:12px;color:var(--muted);line-height:1.5;}
+  .profile-section-title{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:11.5px;font-weight:700;letter-spacing:.7px;color:#8790a3;text-transform:uppercase;}
+  .profile-section-title::after{content:"";height:1px;flex:1;background:var(--line);}
+  .field-hint{margin:6px 2px 0;font-size:11.5px;color:#98a0b0;line-height:1.5;}
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .field-row .field{margin-bottom:14px;}
+  .profile-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:2px;}
+  .btn.primary.auto{width:auto;min-width:112px;padding:0 20px;}
+  .profile-divider{height:1px;background:var(--line);margin:22px 0 20px;}
+  .profile-note{margin:10px 2px 0;font-size:11.5px;color:#98a0b0;line-height:1.5;}
+  .profile-foot{padding-top:2px;}
+
+  /* ---------- Toast ---------- */
+  #toast-root{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:100;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;}
+  .toast{
+    pointer-events:auto;max-width:min(460px,calc(100vw - 40px));
+    background:#1d2030;color:#fff;font-size:13px;line-height:1.5;
+    padding:10px 16px;border-radius:11px;box-shadow:0 18px 40px -18px rgba(16,24,40,.7);
+    animation:toast-in .25s cubic-bezier(.2,.7,.3,1) both;
+  }
+  .toast.out{animation:toast-out .2s ease both;}
+  .toast.error{background:#8f1f24;}
+  .toast.success{background:#0f5132;}
+  .toast.success::before,.toast.error::before{content:"";width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:9px;vertical-align:1px;}
+  .toast.success::before{background:#6ee7b7;}
+  .toast.error::before{background:#fca5a5;}
+
+  @keyframes rise{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:none;}}
+  @keyframes shimmer{0%{background-position:100% 0;}100%{background-position:0 0;}}
+  @keyframes toast-in{from{opacity:0;transform:translateY(8px) scale(.98);}to{opacity:1;transform:none;}}
+  @keyframes toast-out{to{opacity:0;transform:translateY(6px);}}
+
+  @media (max-width:640px){
+    main{padding:0 14px;margin-top:18px;}
+    .topbar-inner{padding:10px 14px;}
+    .user-name{display:none;}
+    .composer{padding:15px;}
+    .composer-foot{gap:8px;}
+    .toolbar{gap:8px;}
+    .search-wrap{max-width:none;flex-basis:100%;}
+    .todo-actions{opacity:1;}
+    .todo{padding:13px;}
+    .auth-card{padding:30px 22px 22px;}
+    .user-box{gap:6px;}
+    .user-chip{padding-right:4px;}
+    .user-chip .chevron{display:none;}
+    #profile-dialog{width:calc(100vw - 20px);}
+    .profile-body{max-height:calc(100vh - 206px);}
+    .profile-hero{padding:12px;}
+    .field-row{grid-template-columns:1fr;gap:0;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;}
+  }
+</style>
+</head>
+<body>
+
+<!-- ========== 认证页 ========== -->
+<section class="auth" id="auth-view">
+  <div>
+    <div class="auth-card">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4.5 4.5L19 7"/></svg>
+        </span>
+        待办清单 <small>Todo</small>
+      </div>
+      <p class="auth-sub">把今天要做的事，稳稳地放进清单里。</p>
+
+      <div class="seg" role="tablist" aria-label="登录或注册">
+        <button type="button" data-mode="login" class="active" role="tab" aria-selected="true">登录</button>
+        <button type="button" data-mode="register" role="tab" aria-selected="false">注册</button>
+      </div>
+
+      <form id="auth-form" novalidate>
+        <div class="field">
+          <label for="auth-name">用户名</label>
+          <input class="input" id="auth-name" name="username" autocomplete="username" maxlength="50" placeholder="请输入用户名">
+        </div>
+        <div class="field">
+          <label for="auth-pwd">密码</label>
+          <input class="input" id="auth-pwd" name="password" type="password" autocomplete="current-password" maxlength="64" placeholder="6-64 位">
+        </div>
+        <div class="field hidden" id="pwd2-wrap">
+          <label for="auth-pwd2">确认密码</label>
+          <input class="input" id="auth-pwd2" name="password2" type="password" autocomplete="new-password" maxlength="64" placeholder="再输入一次">
+        </div>
+        <button class="btn primary" id="auth-submit" type="submit">登录</button>
+        <p class="auth-hint" id="auth-hint" role="status" aria-live="polite"></p>
+      </form>
+
+      <div class="auth-foot">
+        <span>接口地址 <code>/api</code></span>
+        <span>数据保存在本机 MySQL</span>
+      </div>
+    </div>
+    <noscript><p style="text-align:center;color:#667085;font-size:13px;">需要开启 JavaScript 才能使用。</p></noscript>
+  </div>
+</section>
+
+<!-- ========== 应用页 ========== -->
+<section class="hidden" id="app-view">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4.5 4.5L19 7"/></svg>
+        </span>
+        <span class="name">待办清单</span>
+      </div>
+      <div class="user-box">
+        <button class="user-chip" id="profile-btn" type="button" title="账户设置" aria-haspopup="dialog" aria-controls="profile-dialog">
+          <span class="avatar" id="user-avatar" aria-hidden="true">?</span>
+          <span class="user-name" id="user-name"></span>
+          <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <button class="icon-btn" id="logout-btn" type="button" title="退出登录" aria-label="退出登录">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- 新建 -->
+    <section class="card composer" aria-label="新建待办">
+      <input class="input title-input" id="new-title" maxlength="100" placeholder="要做什么？" aria-label="待办标题">
+      <textarea class="input" id="new-content" maxlength="1000" rows="2" placeholder="补充说明（必填）" aria-label="待办内容"></textarea>
+      <div class="composer-foot">
+        <label class="due-field" for="new-due">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
+          截止
+          <input type="datetime-local" id="new-due" aria-label="截止时间">
+        </label>
+        <span class="spacer"></span>
+        <button class="btn primary small" id="add-btn" type="button" style="width:auto;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          添加待办
+        </button>
+      </div>
+    </section>
+
+    <!-- 筛选 -->
+    <div class="toolbar">
+      <div class="seg mini" id="status-tabs" role="tablist" aria-label="按状态筛选">
+        <button type="button" data-status="" class="active" role="tab" aria-selected="true">全部</button>
+        <button type="button" data-status="false" role="tab" aria-selected="false">进行中</button>
+        <button type="button" data-status="true" role="tab" aria-selected="false">已完成</button>
+      </div>
+
+      <div class="search-wrap">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input class="input" id="search" placeholder="搜索标题或内容" aria-label="搜索待办">
+      </div>
+
+      <select class="select" id="sort" aria-label="排序方式">
+        <option value="created:desc">最新创建</option>
+        <option value="created:asc">最早创建</option>
+        <option value="updated:desc">最近更新</option>
+        <option value="due:asc">截止时间最近</option>
+        <option value="title:asc">标题 A→Z</option>
+      </select>
+
+      <label class="switch" title="只看已逾期且未完成">
+        <input type="checkbox" id="overdue-chk">
+        <span class="track" aria-hidden="true"></span>
+        只看逾期
+      </label>
+
+      <button class="link-btn hidden" id="reset-btn" type="button">重置筛选</button>
+    </div>
+
+    <!-- 列表 -->
+    <ul class="list" id="todo-list" aria-live="polite"></ul>
+    <div class="skeleton hidden" id="skeleton">
+      <div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div>
+    </div>
+    <div class="empty hidden" id="empty-state">
+      <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      <p id="empty-title">还没有待办</p>
+      <p class="sub" id="empty-sub">在上面的输入框里写下第一件事吧</p>
+    </div>
+
+    <!-- 分页 -->
+    <div class="pager hidden" id="pager">
+      <span class="meta" id="pager-info"></span>
+      <div class="ctrl">
+        <button class="btn ghost small" id="prev-btn" type="button">上一页</button>
+        <span class="page-ind" id="pager-page"></span>
+        <button class="btn ghost small" id="next-btn" type="button">下一页</button>
+      </div>
+    </div>
+  </main>
+</section>
+
+<!-- 编辑对话框 -->
+<dialog id="edit-dialog">
+  <form id="edit-form" novalidate>
+    <div class="dialog-head">
+      <h3>编辑待办</h3>
+      <p>只修改需要变化的字段，留空表示不修改</p>
+    </div>
+    <div class="dialog-body">
+      <div class="field">
+        <label for="edit-title">标题</label>
+        <input class="input" id="edit-title" maxlength="100">
+      </div>
+      <div class="field">
+        <label for="edit-content">内容</label>
+        <textarea class="input" id="edit-content" maxlength="1000" rows="4"></textarea>
+      </div>
+      <div class="field">
+        <label for="edit-due">截止时间</label>
+        <input class="input" type="datetime-local" id="edit-due">
+      </div>
+      <label class="check-line hidden" id="clear-wrap">
+        <input type="checkbox" id="edit-clear"> 清空截止时间
+      </label>
+      <p class="auth-hint" id="edit-hint" role="status"></p>
+    </div>
+    <div class="dialog-foot">
+      <button class="btn ghost" id="edit-cancel" type="button">取消</button>
+      <button class="btn" id="edit-save" type="submit" style="background:var(--brand);color:#fff;">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 账户设置对话框 -->
+<dialog id="profile-dialog" aria-labelledby="profile-title">
+  <div class="dialog-head profile-head">
+    <h3 id="profile-title">账户设置</h3>
+    <p>更新显示名称，或修改登录密码</p>
+    <button class="icon-btn dialog-x" id="profile-close" type="button" aria-label="关闭账户设置">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="dialog-body profile-body">
+    <div class="profile-hero">
+      <span class="avatar lg" id="profile-avatar" aria-hidden="true">?</span>
+      <div class="profile-identity">
+        <strong id="profile-display">当前用户</strong>
+        <span id="profile-meta">登录后可以管理个人信息</span>
+      </div>
+    </div>
+
+    <form id="profile-form" novalidate>
+      <div class="profile-section-title">基本资料</div>
+      <div class="field">
+        <label for="profile-name">用户名</label>
+        <input class="input" id="profile-name" name="name" maxlength="50" autocomplete="username" placeholder="请输入用户名">
+        <p class="field-hint">1-50 个字符，保存后待办仍归属于当前账号。</p>
+      </div>
+      <p class="auth-hint" id="profile-hint" role="status" aria-live="polite"></p>
+      <div class="profile-actions">
+        <button class="btn primary auto" id="profile-save" type="submit">保存资料</button>
+      </div>
+    </form>
+
+    <div class="profile-divider"></div>
+
+    <form id="password-form" novalidate>
+      <div class="profile-section-title">修改密码</div>
+      <div class="field">
+        <label for="old-password">当前密码</label>
+        <input class="input" id="old-password" name="oldPassword" type="password" autocomplete="current-password" maxlength="64" placeholder="输入当前密码">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="new-password">新密码</label>
+          <input class="input" id="new-password" name="newPassword" type="password" autocomplete="new-password" maxlength="64" placeholder="6-64 位">
+        </div>
+        <div class="field">
+          <label for="confirm-password">确认新密码</label>
+          <input class="input" id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" maxlength="64" placeholder="再输入一次">
+        </div>
+      </div>
+      <p class="auth-hint" id="password-hint" role="status" aria-live="polite"></p>
+      <p class="profile-note">为了安全，密码修改成功后需要重新登录。</p>
+      <div class="profile-actions">
+        <button class="btn primary auto" id="password-save" type="submit">更新密码</button>
+      </div>
+    </form>
+  </div>
+  <div class="dialog-foot profile-foot">
+    <button class="btn ghost" id="profile-cancel" type="button">关闭</button>
+  </div>
+</dialog>
+
+<div id="toast-root" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var TOKEN_KEY = 'todo.token';
+  var NAME_KEY = 'todo.name';
+  var $ = function (s) { return document.querySelector(s); };
+  var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+
+  var state = {
+    token: localStorage.getItem(TOKEN_KEY) || '',
+    user: null,
+    page: 1,
+    size: 10,
+    total: 0,
+    status: '',
+    keyword: '',
+    sort: 'created',
+    order: 'desc',
+    overdue: false,
+    editing: null,
+    loadSeq: 0
+  };
+
+  var els = {
+    authView: $('#auth-view'),
+    appView: $('#app-view'),
+    authForm: $('#auth-form'),
+    authName: $('#auth-name'),
+    authPwd: $('#auth-pwd'),
+    pwd2Wrap: $('#pwd2-wrap'),
+    authPwd2: $('#auth-pwd2'),
+    authSubmit: $('#auth-submit'),
+    authHint: $('#auth-hint'),
+    modes: $$('[data-mode]'),
+    userName: $('#user-name'),
+    userAvatar: $('#user-avatar'),
+    profileBtn: $('#profile-btn'),
+    profileDialog: $('#profile-dialog'),
+    profileClose: $('#profile-close'),
+    profileCancel: $('#profile-cancel'),
+    profileForm: $('#profile-form'),
+    profileName: $('#profile-name'),
+    profileHint: $('#profile-hint'),
+    profileSave: $('#profile-save'),
+    profileAvatar: $('#profile-avatar'),
+    profileDisplay: $('#profile-display'),
+    profileMeta: $('#profile-meta'),
+    passwordForm: $('#password-form'),
+    oldPassword: $('#old-password'),
+    newPassword: $('#new-password'),
+    confirmPassword: $('#confirm-password'),
+    passwordHint: $('#password-hint'),
+    passwordSave: $('#password-save'),
+    logout: $('#logout-btn'),
+    newTitle: $('#new-title'),
+    newContent: $('#new-content'),
+    newDue: $('#new-due'),
+    addBtn: $('#add-btn'),
+    tabs: $$('#status-tabs [data-status]'),
+    search: $('#search'),
+    sort: $('#sort'),
+    overdue: $('#overdue-chk'),
+    reset: $('#reset-btn'),
+    list: $('#todo-list'),
+    skeleton: $('#skeleton'),
+    empty: $('#empty-state'),
+    emptyTitle: $('#empty-title'),
+    emptySub: $('#empty-sub'),
+    pager: $('#pager'),
+    pagerInfo: $('#pager-info'),
+    pagerPage: $('#pager-page'),
+    prev: $('#prev-btn'),
+    next: $('#next-btn'),
+    dialog: $('#edit-dialog'),
+    editForm: $('#edit-form'),
+    editTitle: $('#edit-title'),
+    editContent: $('#edit-content'),
+    editDue: $('#edit-due'),
+    clearWrap: $('#clear-wrap'),
+    editClear: $('#edit-clear'),
+    editHint: $('#edit-hint'),
+    editSave: $('#edit-save'),
+    editCancel: $('#edit-cancel'),
+    toastRoot: $('#toast-root')
+  };
+
+  /* ---------------- 基础工具 ---------------- */
+
+  function ApiError(message, status, code) {
+    this.name = 'ApiError';
+    this.message = message || '请求失败';
+    this.status = status || 0;
+    this.code = code || 0;
+  }
+  ApiError.prototype = Object.create(Error.prototype);
+
+  function api(method, path, body) {
+    var headers = {};
+    if (state.token) { headers['Authorization'] = 'Bearer ' + state.token; }
+    if (body !== undefined) { headers['Content-Type'] = 'application/json'; }
+    return fetch(path, {
+      method: method,
+      headers: headers,
+      body: body === undefined ? undefined : JSON.stringify(body)
+    }).then(function (res) {
+      return res.text().then(function (text) {
+        var json = null;
+        try { json = text ? JSON.parse(text) : null; } catch (e) { json = null; }
+        if (!res.ok || (json && json.code !== 200)) {
+          var msg = (json && json.message) || ('请求失败（HTTP ' + res.status + '）');
+          throw new ApiError(msg, res.status, json && json.code);
+        }
+        return json ? json.data : null;
+      });
+    });
+  }
+
+  function toast(message, type) {
+    var node = document.createElement('div');
+    node.className = 'toast' + (type ? ' ' + type : '');
+    node.textContent = message;
+    els.toastRoot.appendChild(node);
+    setTimeout(function () {
+      node.classList.add('out');
+      setTimeout(function () { node.remove(); }, 220);
+    }, type === 'error' ? 4200 : 2600);
+  }
+
+  function setHint(node, message, ok) {
+    node.textContent = message || '';
+    node.classList.toggle('ok', !!ok);
+  }
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function parseDate(s) { return s ? new Date(s) : null; }
+
+  function fmtDateTime(s) {
+    var d = parseDate(s);
+    if (!d || isNaN(d)) { return ''; }
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function fmtDue(s) {
+    var d = parseDate(s);
+    if (!d || isNaN(d)) { return ''; }
+    var now = new Date();
+    var sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    var time = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    if (sameDay) { return '今天 ' + time; }
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + time;
+  }
+
+  function isOverdue(todo) {
+    if (todo.status) { return false; }
+    var d = parseDate(todo.dueAt);
+    return !!d && d.getTime() < Date.now();
+  }
+
+  function initialOf(name) {
+    var s = (name || '').trim();
+    return s ? s.charAt(0).toUpperCase() : '?';
+  }
+
+  function fmtJoin(s) {
+    var d = parseDate(s);
+    if (!d || isNaN(d)) { return ''; }
+    return d.getFullYear() + '年' + (d.getMonth() + 1) + '月加入';
+  }
+
+  function renderUser(user) {
+    state.user = user;
+    var name = (user && user.name) || '';
+    els.userName.textContent = name;
+    els.userAvatar.textContent = initialOf(name);
+    els.profileAvatar.textContent = initialOf(name);
+    els.profileDisplay.textContent = name || '当前用户';
+    var meta = [];
+    if (user && user.id) { meta.push('ID ' + user.id); }
+    var joined = fmtJoin(user && user.createdTime);
+    if (joined) { meta.push(joined); }
+    els.profileMeta.textContent = meta.join(' · ') || '登录后可以管理个人信息';
+  }
+
+  /* ---------------- 视图切换 ---------------- */
+
+  function showAuth(message) {
+    els.appView.classList.add('hidden');
+    els.authView.classList.remove('hidden');
+    setHint(els.authHint, message || '');
+    window.scrollTo(0, 0);
+    setTimeout(function () { els.authName.focus(); }, 60);
+  }
+
+  function showApp() {
+    els.authView.classList.add('hidden');
+    els.appView.classList.remove('hidden');
+  }
+
+  function clearSession() {
+    state.token = '';
+    state.user = null;
+    localStorage.removeItem(TOKEN_KEY);
+    els.list.replaceChildren();
+    els.pager.classList.add('hidden');
+    els.empty.classList.add('hidden');
+    closeProfile();
+  }
+
+  function sessionExpired() {
+    clearSession();
+    showAuth('登录已失效，请重新登录');
+  }
+
+  function handleError(err) {
+    if (err && err.status === 401) {
+      sessionExpired();
+      toast('登录已失效，请重新登录', 'error');
+      return;
+    }
+    toast((err && err.message) || '操作失败，请稍后重试', 'error');
+  }
+
+  /* ---------------- 认证 ---------------- */
+
+  var authMode = 'login';
+
+  function setAuthMode(mode) {
+    authMode = mode;
+    els.modes.forEach(function (b) {
+      var active = b.getAttribute('data-mode') === mode;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    els.pwd2Wrap.classList.toggle('hidden', mode !== 'register');
+    els.authSubmit.textContent = mode === 'register' ? '创建账号' : '登录';
+    els.authPwd.setAttribute('autocomplete', mode === 'register' ? 'new-password' : 'current-password');
+    setHint(els.authHint, '');
+  }
+
+  els.modes.forEach(function (b) {
+    b.addEventListener('click', function () { setAuthMode(b.getAttribute('data-mode')); });
+  });
+
+  els.authForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = els.authName.value.trim();
+    var pwd = els.authPwd.value;
+    if (!name) { return setHint(els.authHint, '请输入用户名'); }
+    if (name.length > 50) { return setHint(els.authHint, '用户名不能超过 50 个字符'); }
+    if (pwd.length < 6 || pwd.length > 64) { return setHint(els.authHint, '密码长度需在 6-64 位之间'); }
+    if (authMode === 'register' && pwd !== els.authPwd2.value) {
+      return setHint(els.authHint, '两次输入的密码不一致');
+    }
+    setHint(els.authHint, '');
+    els.authSubmit.disabled = true;
+    var task = authMode === 'register'
+      ? api('POST', '/api/users', { name: name, password: pwd })
+      : api('POST', '/api/auth/login', { name: name, password: pwd });
+
+    task.then(function (data) {
+      if (authMode === 'register') {
+        toast('注册成功，请登录', 'success');
+        localStorage.setItem(NAME_KEY, name);
+        setAuthMode('login');
+        els.authName.value = name;
+        els.authPwd.value = '';
+        els.authPwd.focus();
+        els.authSubmit.disabled = false;
+        return;
+      }
+      state.token = data;
+      localStorage.setItem(TOKEN_KEY, data);
+      localStorage.setItem(NAME_KEY, name);
+      return enterApp();
+    }).catch(function (err) {
+      setHint(els.authHint, (err && err.message) || '请求失败，请稍后重试');
+      els.authSubmit.disabled = false;
+    });
+  });
+
+  /* ---------------- 进入应用 ---------------- */
+
+  function enterApp() {
+    return api('GET', '/api/users/me').then(function (user) {
+      renderUser(user);
+      showApp();
+      state.page = 1;
+      return loadTodos();
+    });
+  }
+
+  function openProfile() {
+    if (!state.user) { return; }
+    els.profileName.value = state.user.name || '';
+    setHint(els.profileHint, '');
+    setHint(els.passwordHint, '');
+    els.oldPassword.value = '';
+    els.newPassword.value = '';
+    els.confirmPassword.value = '';
+    renderUser(state.user);
+    if (!els.profileDialog.open) { els.profileDialog.showModal(); }
+    els.profileName.focus();
+  }
+
+  function closeProfile() {
+    if (els.profileDialog && els.profileDialog.open) { els.profileDialog.close(); }
+  }
+
+  els.profileBtn.addEventListener('click', openProfile);
+  els.profileClose.addEventListener('click', closeProfile);
+  els.profileCancel.addEventListener('click', closeProfile);
+  els.profileDialog.addEventListener('click', function (e) {
+    if (e.target === els.profileDialog) { closeProfile(); }
+  });
+
+  els.profileForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (els.profileSave.disabled) { return; }
+    var name = els.profileName.value.trim();
+    if (!name) { return setHint(els.profileHint, '用户名不能为空'); }
+    if (name.length > 50) { return setHint(els.profileHint, '用户名不能超过 50 个字符'); }
+    var fallback = {
+      id: state.user && state.user.id,
+      name: name,
+      createdTime: state.user && state.user.createdTime
+    };
+    setHint(els.profileHint, '');
+    els.profileSave.disabled = true;
+    api('PUT', '/api/users/me', { name: name }).then(function (user) {
+      renderUser(user || fallback);
+      els.profileName.value = name;
+      localStorage.setItem(NAME_KEY, name);
+      setHint(els.profileHint, '资料已保存', true);
+      toast('个人资料已更新', 'success');
+    }).catch(function (err) {
+      if (err && err.status === 401) { sessionExpired(); return; }
+      setHint(els.profileHint, (err && err.message) || '保存失败，请稍后重试');
+    }).then(function () {
+      els.profileSave.disabled = false;
+    });
+  });
+
+  els.passwordForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (els.passwordSave.disabled) { return; }
+    var oldPwd = els.oldPassword.value;
+    var newPwd = els.newPassword.value;
+    var confirmPwd = els.confirmPassword.value;
+    if (!oldPwd) { return setHint(els.passwordHint, '请输入当前密码'); }
+    if (newPwd.length < 6 || newPwd.length > 64) {
+      return setHint(els.passwordHint, '新密码长度需在 6-64 位之间');
+    }
+    if (newPwd === oldPwd) { return setHint(els.passwordHint, '新密码不能与当前密码相同'); }
+    if (newPwd !== confirmPwd) { return setHint(els.passwordHint, '两次输入的新密码不一致'); }
+    setHint(els.passwordHint, '');
+    els.passwordSave.disabled = true;
+    api('PUT', '/api/users/me/password', { oldPassword: oldPwd, newPassword: newPwd })
+      .then(function () {
+        var username = state.user ? state.user.name : '';
+        closeProfile();
+        clearSession();
+        setAuthMode('login');
+        if (username) { els.authName.value = username; }
+        showAuth('密码已修改，请使用新密码重新登录');
+        toast('密码已修改，请重新登录', 'success');
+      }).catch(function (err) {
+        if (err && err.status === 401) { sessionExpired(); return; }
+        setHint(els.passwordHint, (err && err.message) || '修改失败，请稍后重试');
+      }).then(function () {
+        els.passwordSave.disabled = false;
+      });
+  });
+
+  els.logout.addEventListener('click', function () {
+    var done = function () {
+      clearSession();
+      showAuth('');
+      setAuthMode('login');
+    };
+    if (!state.token) { return done(); }
+    api('POST', '/api/auth/logout').then(done).catch(done);
+  });
+
+  /* ---------------- 列表 ---------------- */
+
+  function currentQuery() {
+    var p = new URLSearchParams();
+    if (state.status !== '') { p.set('status', state.status); }
+    if (state.keyword) { p.set('keyword', state.keyword); }
+    if (state.overdue) { p.set('overdue', 'true'); }
+    p.set('sort', state.sort);
+    p.set('order', state.order);
+    p.set('page', String(state.page));
+    p.set('size', String(state.size));
+    return p.toString();
+  }
+
+  function loadTodos(opts) {
+    var quiet = !!(opts && opts.quiet);
+    var seq = ++state.loadSeq;
+    if (!quiet) {
+      els.skeleton.classList.remove('hidden');
+      els.list.classList.add('hidden');
+      els.empty.classList.add('hidden');
+      els.pager.classList.add('hidden');
+    }
+
+    return api('GET', '/api/todos?' + currentQuery()).then(function (page) {
+      if (seq !== state.loadSeq) { return; }
+      state.total = page.total;
+      state.page = page.page;
+      state.size = page.size;
+      els.skeleton.classList.add('hidden');
+      els.list.classList.remove('hidden');
+      renderList(page.list || []);
+      renderPager();
+      updateChrome();
+    }).catch(function (err) {
+      if (seq !== state.loadSeq) { return; }
+      els.skeleton.classList.add('hidden');
+      els.list.classList.remove('hidden');
+      renderList([]);
+      updateChrome();
+      handleError(err);
+    });
+  }
+
+  function renderList(items) {
+    els.list.replaceChildren();
+    if (!items.length) {
+      els.empty.classList.remove('hidden');
+      var filtered = state.keyword || state.status !== '' || state.overdue;
+      els.emptyTitle.textContent = filtered ? '没有匹配的待办' : '还没有待办';
+      els.emptySub.textContent = filtered ? '换个条件试试，或点“重置筛选”' : '在上面的输入框里写下第一件事吧';
+      els.pager.classList.add('hidden');
+      return;
+    }
+    els.empty.classList.add('hidden');
+    items.forEach(function (todo, i) {
+      els.list.appendChild(renderItem(todo, i));
+    });
+  }
+
+  function renderItem(todo, index) {
+    var li = document.createElement('li');
+    li.className = 'todo' + (todo.status ? ' done' : '');
+    li.dataset.id = String(todo.id);
+    li.style.setProperty('--i', String(Math.min(index, 8)));
+
+    var check = document.createElement('button');
+    check.type = 'button';
+    check.className = 'check';
+    check.setAttribute('aria-label', todo.status ? '标记为未完成' : '标记为完成');
+    check.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4.5 4.5L19 7"/></svg>';
+    check.addEventListener('click', function () { toggleStatus(todo, li); });
+
+    var body = document.createElement('div');
+    body.className = 'todo-body';
+
+    var title = document.createElement('p');
+    title.className = 'todo-title';
+    title.textContent = todo.title;
+    body.appendChild(title);
+
+    if (todo.content) {
+      var content = document.createElement('p');
+      content.className = 'todo-content';
+      content.textContent = todo.content;
+      content.title = todo.content;
+      body.appendChild(content);
+    }
+
+    var meta = document.createElement('div');
+    meta.className = 'todo-meta';
+    if (todo.dueAt) {
+      var due = document.createElement('span');
+      due.className = 'chip' + (isOverdue(todo) ? ' danger' : '');
+      due.textContent = '截止 ' + fmtDue(todo.dueAt);
+      meta.appendChild(due);
+      if (isOverdue(todo)) {
+        var tag = document.createElement('span');
+        tag.className = 'chip danger';
+        tag.textContent = '已逾期';
+        meta.appendChild(tag);
+      }
+    }
+    var created = document.createElement('span');
+    created.className = 'chip';
+    created.textContent = '创建于 ' + fmtDateTime(todo.createdAt);
+    meta.appendChild(created);
+    body.appendChild(meta);
+
+    var actions = document.createElement('div');
+    actions.className = 'todo-actions';
+
+    var editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'mini-icon';
+    editBtn.title = '编辑';
+    editBtn.setAttribute('aria-label', '编辑待办');
+    editBtn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+    editBtn.addEventListener('click', function () { openEdit(todo); });
+
+    var delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'mini-icon del';
+    delBtn.title = '删除';
+    delBtn.setAttribute('aria-label', '删除待办');
+    delBtn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
+    bindDelete(delBtn, todo);
+
+    actions.appendChild(editBtn);
+    actions.appendChild(delBtn);
+
+    li.appendChild(check);
+    li.appendChild(body);
+    li.appendChild(actions);
+    return li;
+  }
+
+  function bindDelete(btn, todo) {
+    var armed = false;
+    var timer = null;
+    btn.addEventListener('click', function () {
+      if (!armed) {
+        armed = true;
+        btn.classList.add('armed');
+        btn.title = '再点一次确认删除';
+        timer = setTimeout(function () {
+          armed = false;
+          btn.classList.remove('armed');
+          btn.title = '删除';
+        }, 3000);
+        return;
+      }
+      clearTimeout(timer);
+      btn.disabled = true;
+      api('DELETE', '/api/todos/' + todo.id).then(function () {
+        toast('已删除', 'success');
+        if (state.total > 1 && state.page > 1 && (state.total - 1) <= (state.page - 1) * state.size) {
+          state.page = Math.max(1, state.page - 1);
+        }
+        return loadTodos();
+      }).catch(function (err) {
+        btn.disabled = false;
+        armed = false;
+        btn.classList.remove('armed');
+        btn.title = '删除';
+        handleError(err);
+      });
+    });
+  }
+
+  function renderPager() {
+    var pages = Math.max(1, Math.ceil(state.total / state.size));
+    if (state.total === 0) {
+      els.pager.classList.add('hidden');
+      return;
+    }
+    els.pager.classList.remove('hidden');
+    els.pagerInfo.textContent = '共 ' + state.total + ' 条 · 第 ' + state.page + ' / ' + pages + ' 页';
+    els.pagerPage.textContent = state.page + ' / ' + pages;
+    els.prev.disabled = state.page <= 1;
+    els.next.disabled = state.page >= pages;
+  }
+
+  function updateChrome() {
+    var filtered = !!(state.keyword || state.status !== '' || state.overdue);
+    els.reset.classList.toggle('hidden', !filtered);
+  }
+
+  els.prev.addEventListener('click', function () {
+    if (state.page > 1) { state.page--; loadTodos(); }
+  });
+  els.next.addEventListener('click', function () {
+    state.page++;
+    loadTodos();
+  });
+
+  /* ---------------- 新建 ---------------- */
+
+  function normalizeDue(value) {
+    if (!value) { return null; }
+    return value.length === 16 ? value + ':00' : value;
+  }
+
+  els.addBtn.addEventListener('click', function () {
+    var title = els.newTitle.value.trim();
+    var content = els.newContent.value.trim();
+    var due = normalizeDue(els.newDue.value);
+    if (!title) { els.newTitle.focus(); return toast('标题不能为空', 'error'); }
+    if (!content) { els.newContent.focus(); return toast('内容不能为空', 'error'); }
+    if (title.length > 100) { return toast('标题不能超过 100 个字符', 'error'); }
+    if (content.length > 1000) { return toast('内容不能超过 1000 个字符', 'error'); }
+
+    els.addBtn.disabled = true;
+    var body = { title: title, content: content };
+    if (due) { body.dueAt = due; }
+    api('POST', '/api/todos', body).then(function () {
+      els.newTitle.value = '';
+      els.newContent.value = '';
+      els.newDue.value = '';
+      els.newTitle.focus();
+      toast('已添加', 'success');
+      state.page = 1;
+      return loadTodos();
+    }).catch(handleError).then(function () {
+      els.addBtn.disabled = false;
+    });
+  });
+
+  /* ---------------- 勾选完成 ---------------- */
+
+  function toggleStatus(todo, li) {
+    var next = !todo.status;
+    var prev = todo.status;
+    var check = li.querySelector('.check');
+    todo.status = next;
+    li.classList.toggle('done', next);
+    if (check) { check.setAttribute('aria-label', next ? '标记为未完成' : '标记为完成'); }
+
+    api('PUT', '/api/todos/' + todo.id, { status: next }).then(function () {
+      return loadTodos({ quiet: true });
+    }).catch(function (err) {
+      todo.status = prev;
+      li.classList.toggle('done', prev);
+      if (check) { check.setAttribute('aria-label', prev ? '标记为未完成' : '标记为完成'); }
+      handleError(err);
+    });
+  }
+
+  /* ---------------- 编辑 ---------------- */
+
+  function openEdit(todo) {
+    state.editing = todo;
+    els.editTitle.value = todo.title || '';
+    els.editContent.value = todo.content || '';
+    els.editDue.value = todo.dueAt ? todo.dueAt.slice(0, 16) : '';
+    els.clearWrap.classList.toggle('hidden', !todo.dueAt);
+    els.editClear.checked = false;
+    setHint(els.editHint, '');
+    els.dialog.showModal();
+  }
+
+  els.editCancel.addEventListener('click', function () { els.dialog.close(); });
+
+  els.editForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var todo = state.editing;
+    if (!todo) { return; }
+    var title = els.editTitle.value.trim();
+    var content = els.editContent.value.trim();
+    if (!title) { return setHint(els.editHint, '标题不能为空'); }
+    if (!content) { return setHint(els.editHint, '内容不能为空'); }
+    var body = { title: title, content: content };
+    if (!els.clearWrap.classList.contains('hidden') && els.editClear.checked) {
+      body.clearDue = true;
+    } else if (els.editDue.value) {
+      body.dueAt = normalizeDue(els.editDue.value);
+    }
+    els.editSave.disabled = true;
+    api('PUT', '/api/todos/' + todo.id, body).then(function () {
+      els.dialog.close();
+      toast('已保存', 'success');
+      return loadTodos();
+    }).catch(function (err) {
+      setHint(els.editHint, (err && err.message) || '保存失败');
+    }).then(function () {
+      els.editSave.disabled = false;
+    });
+  });
+
+  /* ---------------- 筛选 ---------------- */
+
+  els.tabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      els.tabs.forEach(function (t) {
+        var active = t === tab;
+        t.classList.toggle('active', active);
+        t.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      state.status = tab.getAttribute('data-status');
+      state.page = 1;
+      loadTodos();
+    });
+  });
+
+  var searchTimer = null;
+  els.search.addEventListener('input', function () {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () {
+      var kw = els.search.value.trim();
+      if (kw === state.keyword) { return; }
+      state.keyword = kw;
+      state.page = 1;
+      loadTodos();
+    }, 300);
+  });
+
+  els.sort.addEventListener('change', function () {
+    var parts = els.sort.value.split(':');
+    state.sort = parts[0];
+    state.order = parts[1];
+    state.page = 1;
+    loadTodos();
+  });
+
+  els.overdue.addEventListener('change', function () {
+    state.overdue = els.overdue.checked;
+    state.page = 1;
+    loadTodos();
+  });
+
+  els.reset.addEventListener('click', function () {
+    state.status = '';
+    state.keyword = '';
+    state.overdue = false;
+    state.page = 1;
+    els.search.value = '';
+    els.overdue.checked = false;
+    els.tabs.forEach(function (t) {
+      var active = t.getAttribute('data-status') === '';
+      t.classList.toggle('active', active);
+      t.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    loadTodos();
+  });
+
+  /* ---------------- 启动 ---------------- */
+
+  function boot() {
+    var remembered = localStorage.getItem(NAME_KEY);
+    if (remembered) { els.authName.value = remembered; }
+
+    if (!state.token) {
+      showAuth('');
+      return;
+    }
+    els.skeleton.classList.remove('hidden');
+    api('GET', '/api/users/me').then(function (user) {
+      renderUser(user);
+      showApp();
+      return loadTodos();
+    }).catch(function (err) {
+      if (err && err.status === 401) {
+        sessionExpired();
+      } else {
+        showAuth('无法连接服务器，请确认后端已启动');
+      }
+    });
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

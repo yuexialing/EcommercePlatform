@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.example.demo.mapper.UserMapper">
+    <!--username 列映射到实体的 name 字段,其余列按驼峰自动映射-->
+    <resultMap id="UserResultMap" type="com.example.demo.entity.User" autoMapping="true">
+        <id column="id" property="id"/>
+        <result column="username" property="name"/>
+    </resultMap>
+
+    <select id="findById" resultMap="UserResultMap">
+        SELECT * FROM users WHERE id = #{id}
+    </select>
+    <select id="findByName" resultMap="UserResultMap">
+        SELECT * FROM users WHERE username = #{name}
+    </select>
+    <select id="findAll" resultMap="UserResultMap">
+        SELECT * FROM users
+    </select>
+    <insert id="insertUser" parameterType="com.example.demo.entity.User">
+        INSERT INTO users (username, password) VALUES (#{name}, #{password})
+    </insert>
+    <update id="updateUser">
+        UPDATE users 
+        <set>
+            <if test="name != null">username = #{name},</if>
+            <if test="password != null">password = #{password},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+    <delete id="deleteUser" parameterType="int">
+        DELETE FROM users WHERE id = #{id} 
+    </delete>     
+    <update id="bumpTokenVersion" parameterType="int">
+        UPDATE users SET token_version = token_version + 1 WHERE id = #{id}
+    </update>
+    <update id="updateName">
+        UPDATE users SET username = #{name} WHERE id = #{id}
+    </update>     
+
+</mapper>

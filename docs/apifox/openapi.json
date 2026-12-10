@@ -1,0 +1,605 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "电商平台后端接口（Todo / 用户 / 认证）",
+    "version": "1.0.0",
+    "description": "由 demo 工程源码逐行推导生成的 OpenAPI 3.0 契约，供 Apifox 导入后作为接口测试基线。\n\n【全局约定】\n1. HTTP 状态码与 body.code 同值：400 参数非法 / 401 未登录或失效 / 403 越权 / 404 不存在 / 405 方法错误 / 409 用户名重复 / 415 Content-Type 不支持 / 500 服务端异常，断言须同时校验两者。\n2. 成功响应统一为 {code:200, message:\"成功\", data:...}。\n3. 除 POST /api/users（注册）和 POST /api/auth/login（登录）外，全部接口需要请求头 Authorization: Bearer <token>。\n4. 时间格式一律为 yyyy-MM-ddTHH:mm:ss（无时区、无毫秒）。\n5. token 失效机制：users.token_version 每次退出/改密 +1，token 内 ver 与库内不一致即 401。\n6. 本文件各操作的 responses 以 200 收口展示示例（含错误示例）；实际错误 HTTP 状态码以《接口文档》§0.2 为准。"
+  },
+  "servers": [
+    { "url": "http://localhost:8080", "description": "本地开发环境" },
+    { "url": "http://127.0.0.1:8080", "description": "本地（IP 形式）" }
+  ],
+  "tags": [
+    { "name": "认证", "description": "登录 / 退出" },
+    { "name": "用户", "description": "注册 / 当前用户 / 改资料 / 改密码 / 注销" },
+    { "name": "待办", "description": "待办的增删改查与筛选分页" }
+  ],
+  "paths": {
+    "/api/auth/login": {
+      "post": {
+        "tags": ["认证"],
+        "summary": "登录",
+        "description": "校验用户名密码，成功返回 JWT。用户不存在与密码错误返回不同 message（存在用户名枚举风险，见测试方案风险点 R2）。\n\n注意：请求体为 Map<String,String>，多余字段被忽略；name 会 trim。",
+        "operationId": "login",
+        "x-apifox-folder": "01 认证",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LoginRequest" },
+              "examples": {
+                "ok": { "summary": "正常", "value": { "name": "demo_a", "password": "Demo#123456" } },
+                "blankName": { "summary": "用户名为空", "value": { "name": "", "password": "Demo#123456" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功时 HTTP 200、code=200；参数不合法时 HTTP 400 + code=400；用户不存在/密码错误返回 HTTP 401，见 401 响应。",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ResultToken" },
+                "examples": {
+                  "success": { "summary": "登录成功", "value": { "code": 200, "message": "成功", "data": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.xxxx" } },
+                  "blankName": { "summary": "用户名为空 code=400", "value": { "code": 400, "message": "用户名不能为空", "data": null } },
+                  "nameTooLong": { "summary": "用户名超长 code=400", "value": { "code": 400, "message": "用户名不能超过50个字符", "data": null } },
+                  "blankPassword": { "summary": "密码为空 code=400", "value": { "code": 400, "message": "密码不能为空", "data": null } },
+                  "badJson": { "summary": "请求体不是合法 JSON code=400", "value": { "code": 400, "message": "请求体格式错误", "data": null } }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录失败，HTTP 状态真实为 401",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ResultError" },
+                "examples": {
+                  "noUser": { "summary": "用户不存在", "value": { "code": 401, "message": "用户不存在", "data": null } },
+                  "badPassword": { "summary": "密码错误", "value": { "code": 401, "message": "用户名或密码错误", "data": null } }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": ["认证"],
+        "summary": "退出登录",
+        "description": "token_version + 1，使当前用户所有已签发 token 立即失效。调用后同一 token 再访问任何接口均返回 HTTP 401「登录已失效，请重新登录」。",
+        "operationId": "logout",
+        "x-apifox-folder": "01 认证",
+        "responses": {
+          "200": {
+            "description": "退出成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ResultVoid" },
+                "examples": {
+                  "success": { "summary": "成功", "value": { "code": 200, "message": "成功", "data": null } }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未带 token / token 已失效",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ResultError" },
+                "examples": {
+                  "noToken": { "summary": "未登录", "value": { "code": 401, "message": "未登录，请先登录", "data": null } },
+                  "expired": { "summary": "登录已失效", "value": { "code": 401, "message": "登录已失效，请重新登录", "data": null } }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users": {
+      "post": {
+        "tags": ["用户"],
+        "summary": "注册",
+        "description": "唯一不需要 token 的写接口。name 会 trim；password 只存 BCrypt 密文。用户名重复返回 HTTP 409 + code=409。并发注册由数据库唯一索引兜底，同样返回 409。",
+        "operationId": "register",
+        "x-apifox-folder": "02 用户",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RegisterRequest" },
+              "examples": {
+                "ok": { "summary": "正常", "value": { "name": "demo_a", "password": "Demo#123456" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功（HTTP 200）；业务错误返回对应真实 4xx/5xx 状态码",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ResultVoid" },
+                "examples": {
+                  "success": { "summary": "注册成功", "value": { "code": 200, "message": "成功", "data": null } },
+                  "duplicate": { "summary": "用户名已存在 code=409", "value": { "code": 409, "message": "用户名已存在", "data": null } },
+                  "blankName": { "summary": "用户名为空 code=400", "value": { "code": 400, "message": "用户名不能为空", "data": null } },
+                  "nameTooLong": { "summary": "用户名 51 字 code=400", "value": { "code": 400, "message": "用户名不能超过50个字符", "data": null } },
+                  "pwdTooShort": { "summary": "密码 5 位 code=400", "value": { "code": 400, "message": "密码长度不能小于6位", "data": null } },
+                  "pwdTooLong": { "summary": "密码 65 位 code=400", "value": { "code": 400, "message": "密码长度不能超过64位", "data": null } }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/me": {
+      "get": {
+        "tags": ["用户"],
+        "summary": "当前登录用户信息",
+        "description": "响应体不含 password / tokenVersion（@JsonIgnore）。",
+        "operationId": "getMe",
+        "x-apifox-folder": "02 用户",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ResultUser" },
+                "examples": {
+                  "success": { "summary": "成功", "value": { "code": 200, "message": "成功", "data": { "id": 1, "name": "demo_a", "createdTime": "2026-12-08T10:00:00", "updatedTime": "2026-12-08T10:00:00" } } }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录 / token 失效",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ResultError" },
+                "examples": {
+                  "noToken": { "summary": "未登录", "value": { "code": 401, "message": "未登录，请先登录", "data": null } },
+                  "badToken": { "summary": "token 非法/过期", "value": { "code": 401, "message": "登录已失效，请重新登录", "data": null } }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["用户"],
+        "summary": "修改用户名",
+        "description": "只改用户名；改成自己当前的名字不算重名；改名不会使已签发 token 失效。",
+        "operationId": "updateProfile",
+        "x-apifox-folder": "02 用户",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateNameRequest" },
+              "examples": { "ok": { "summary": "正常", "value": { "name": "demo_a2" } } }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功（HTTP 200）；业务错误返回对应真实 4xx/5xx 状态码",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ResultUser" },
+                "examples": {
+                  "success": { "summary": "成功", "value": { "code": 200, "message": "成功", "data": { "id": 1, "name": "demo_a2", "createdTime": "2026-12-08T10:00:00", "updatedTime": "2026-12-08T11:00:00" } } },
+                  "duplicate": { "summary": "用户名已存在 code=409", "value": { "code": 409, "message": "用户名已存在", "data": null } },
+                  "blank": { "summary": "用户名为空 code=400", "value": { "code": 400, "message": "用户名不能为空", "data": null } },
+                  "tooLong": { "summary": "用户名 51 字 code=400", "value": { "code": 400, "message": "用户名不能超过50个字符", "data": null } }
+                }
+              }
+            }
+          },
+          "401": { "description": "未登录 / token 失效", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ResultError" } } } }
+        }
+      },
+      "delete": {
+        "tags": ["用户"],
+        "summary": "注销账号",
+        "description": "同一事务内先删该用户全部待办再删用户。注销后原 token 立即 401，账号无法再登录。",
+        "operationId": "deleteAccount",
+        "x-apifox-folder": "02 用户",
+        "responses": {
+          "200": {
+            "description": "注销成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ResultVoid" },
+                "examples": { "success": { "summary": "成功", "value": { "code": 200, "message": "成功", "data": null } } }
+              }
+            }
+          },
+          "401": { "description": "未登录 / token 失效", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ResultError" } } } }
+        }
+      }
+    },
+    "/api/users/me/password": {
+      "put": {
+        "tags": ["用户"],
+        "summary": "修改密码",
+        "description": "校验旧密码后更新密文，并 token_version+1：改密成功后旧 token 立即失效，必须重新登录。",
+        "operationId": "updatePassword",
+        "x-apifox-folder": "02 用户",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdatePasswordRequest" },
+              "examples": { "ok": { "summary": "正常", "value": { "oldPassword": "Demo#123456", "newPassword": "Demo#654321" } } }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功（HTTP 200）；业务错误返回对应真实 4xx/5xx 状态码",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ResultVoid" },
+                "examples": {
+                  "success": { "summary": "成功", "value": { "code": 200, "message": "成功", "data": null } },
+                  "badOld": { "summary": "旧密码错误 code=400", "value": { "code": 400, "message": "旧密码错误", "data": null } },
+                  "pwdLength": { "summary": "新密码长度越界 code=400", "value": { "code": 400, "message": "新密码长度需在6-64位之间", "data": null } },
+                  "oldBlank": { "summary": "旧密码为空 code=400", "value": { "code": 400, "message": "旧密码不能为空", "data": null } },
+                  "newBlank": { "summary": "新密码为空 code=400", "value": { "code": 400, "message": "新密码不能为空", "data": null } }
+                }
+              }
+            }
+          },
+          "401": { "description": "未登录 / token 失效", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ResultError" } } } }
+        }
+      }
+    },
+    "/api/users/{id}": {
+      "get": {
+        "tags": ["用户"],
+        "summary": "按 id 查询用户（只能查自己）",
+        "description": "id 必须等于当前登录用户 id，否则 code=403「只能查看自己的信息」。因此查询不存在的 id 也只会得到 403，不会得到 404。id 非数字返回 code=400。",
+        "operationId": "getUserById",
+        "x-apifox-folder": "02 用户",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "description": "用户 id，必须是当前登录用户本人", "schema": { "type": "integer", "format": "int32" }, "example": 1 }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功（HTTP 200）；业务错误返回对应真实 4xx/5xx 状态码",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ResultUser" },
+                "examples": {
+                  "success": { "summary": "查自己", "value": { "code": 200, "message": "成功", "data": { "id": 1, "name": "demo_a", "createdTime": "2026-12-08T10:00:00", "updatedTime": "2026-12-08T10:00:00" } } },
+                  "forbidden": { "summary": "查别人 code=403", "value": { "code": 403, "message": "只能查看自己的信息", "data": null } },
+                  "badType": { "summary": "id 非数字 code=400", "value": { "code": 400, "message": "参数格式错误: id", "data": null } }
+                }
+              }
+            }
+          },
+          "401": { "description": "未登录 / token 失效", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ResultError" } } } }
+        }
+      }
+    },
+    "/api/todos": {
+      "post": {
+        "tags": ["待办"],
+        "summary": "创建待办",
+        "description": "status 由服务端强制置 false，客户端传 status 无效；userId 取自 token，请求体传 userId 会被忽略。title/content 会 trim，长度按 Java 字符数计（1 个 emoji 算 2）。",
+        "operationId": "createTodo",
+        "x-apifox-folder": "03 待办",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TodoCreateRequest" },
+              "examples": {
+                "minimal": { "summary": "最小请求", "value": { "title": "买菜", "content": "西红柿、鸡蛋" } },
+                "withDue": { "summary": "带截止时间", "value": { "title": "交周报", "content": "本周进展", "dueAt": "2026-12-10T18:00:00" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功（HTTP 200）；业务错误返回对应真实 4xx/5xx 状态码",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ResultTodo" },
+                "examples": {
+                  "success": { "summary": "创建成功", "value": { "code": 200, "message": "成功", "data": { "id": 10, "title": "买菜", "content": "西红柿、鸡蛋", "status": false, "dueAt": null, "createdAt": "2026-12-08T10:00:00", "updatedAt": "2026-12-08T10:00:00" } } },
+                  "blankTitle": { "summary": "标题为空 code=400", "value": { "code": 400, "message": "标题不能为空", "data": null } },
+                  "titleTooLong": { "summary": "标题 101 字 code=400", "value": { "code": 400, "message": "标题不能超过100个字符", "data": null } },
+                  "blankContent": { "summary": "内容为空 code=400", "value": { "code": 400, "message": "内容不能为空", "data": null } },
+                  "contentTooLong": { "summary": "内容 1001 字 code=400", "value": { "code": 400, "message": "内容不能超过1000个字符", "data": null } },
+                  "badDueAt": { "summary": "dueAt 用空格分隔 code=400", "value": { "code": 400, "message": "请求体格式错误", "data": null } }
+                }
+              }
+            }
+          },
+          "401": { "description": "未登录 / token 失效", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ResultError" } } } }
+        }
+      },
+      "get": {
+        "tags": ["待办"],
+        "summary": "查询待办列表（筛选 + 排序 + 分页）",
+        "description": "只返回当前用户的数据。page<1 按 1，size<1 按 20，size>100 截断为 100，响应里回显实际生效的 page/size。sort 非法值回退 created，order 非法值回退 desc。时间参数格式错或 from>to 返回 code=400。keyword 同时模糊匹配 title 与 content，且 % 和 _ 未转义（见风险 R3）。",
+        "operationId": "listTodos",
+        "x-apifox-folder": "03 待办",
+        "parameters": [
+          { "name": "status", "in": "query", "required": false, "description": "完成状态筛选；不传=不筛", "schema": { "type": "boolean" }, "example": false },
+          { "name": "keyword", "in": "query", "required": false, "description": "关键字，模糊匹配标题或内容", "schema": { "type": "string" }, "example": "买" },
+          { "name": "createdFrom", "in": "query", "required": false, "description": "创建时间下限 yyyy-MM-ddTHH:mm:ss", "schema": { "type": "string" }, "example": "2026-12-01T00:00:00" },
+          { "name": "createdTo", "in": "query", "required": false, "description": "创建时间上限 yyyy-MM-ddTHH:mm:ss", "schema": { "type": "string" }, "example": "2026-12-31T23:59:59" },
+          { "name": "dueFrom", "in": "query", "required": false, "description": "截止时间下限 yyyy-MM-ddTHH:mm:ss", "schema": { "type": "string" } },
+          { "name": "dueTo", "in": "query", "required": false, "description": "截止时间上限 yyyy-MM-ddTHH:mm:ss", "schema": { "type": "string" } },
+          { "name": "overdue", "in": "query", "required": false, "description": "true=只看已逾期（未完成且 due_at < 当前时间）", "schema": { "type": "boolean" } },
+          { "name": "sort", "in": "query", "required": false, "description": "排序字段：created/updated/id/title/due，默认 created", "schema": { "type": "string", "enum": ["created", "updated", "id", "title", "due"], "default": "created" } },
+          { "name": "order", "in": "query", "required": false, "description": "asc/desc，默认 desc", "schema": { "type": "string", "enum": ["asc", "desc"], "default": "desc" } },
+          { "name": "page", "in": "query", "required": false, "description": "页码，从 1 开始", "schema": { "type": "integer", "default": 1 } },
+          { "name": "size", "in": "query", "required": false, "description": "每页条数，上限 100", "schema": { "type": "integer", "default": 20 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功（HTTP 200）；业务错误返回对应真实 4xx/5xx 状态码",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ResultTodoPage" },
+                "examples": {
+                  "success": { "summary": "成功", "value": { "code": 200, "message": "成功", "data": { "total": 2, "page": 1, "size": 20, "list": [{ "id": 10, "title": "买菜", "content": "西红柿", "status": false, "dueAt": null, "createdAt": "2026-12-08T10:00:00", "updatedAt": "2026-12-08T10:00:00" }] } } },
+                  "empty": { "summary": "无数据", "value": { "code": 200, "message": "成功", "data": { "total": 0, "page": 1, "size": 20, "list": [] } } },
+                  "badTime": { "summary": "时间格式错 code=400", "value": { "code": 400, "message": "时间格式错误，应为 yyyy-MM-ddTHH:mm:ss", "data": null } },
+                  "rangeReversed": { "summary": "起始晚于结束 code=400", "value": { "code": 400, "message": "起始时间不能晚于结束时间", "data": null } },
+                  "badType": { "summary": "status=abc code=400", "value": { "code": 400, "message": "参数格式错误: status", "data": null } }
+                }
+              }
+            }
+          },
+          "401": { "description": "未登录 / token 失效", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ResultError" } } } }
+        }
+      }
+    },
+    "/api/todos/{id}": {
+      "get": {
+        "tags": ["待办"],
+        "summary": "查询单条待办",
+        "description": "别人的待办返回 code=403；不存在返回 404；id 非数字返回 400。",
+        "operationId": "getTodo",
+        "x-apifox-folder": "03 待办",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "description": "待办 id", "schema": { "type": "integer", "format": "int32" }, "example": 10 }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功（HTTP 200）；业务错误返回对应真实 4xx/5xx 状态码",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ResultTodo" },
+                "examples": {
+                  "success": { "summary": "成功", "value": { "code": 200, "message": "成功", "data": { "id": 10, "title": "买菜", "content": "西红柿", "status": false, "dueAt": null, "createdAt": "2026-12-08T10:00:00", "updatedAt": "2026-12-08T10:00:00" } } },
+                  "forbidden": { "summary": "别人的待办 code=403", "value": { "code": 403, "message": "无权限查看该待办事项", "data": null } },
+                  "notFound": { "summary": "不存在 code=404", "value": { "code": 404, "message": "待办事项不存在", "data": null } },
+                  "badType": { "summary": "id 非数字 code=400", "value": { "code": 400, "message": "参数格式错误: id", "data": null } }
+                }
+              }
+            }
+          },
+          "401": { "description": "未登录 / token 失效", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ResultError" } } } }
+        }
+      },
+      "put": {
+        "tags": ["待办"],
+        "summary": "修改待办（部分更新）",
+        "description": "只更新请求体里出现的字段。clearDue=true 清空截止时间，且不能与 dueAt 同传。没有任何可更新字段返回 400。改别人的待办返回 404（与 GET 的 403 不一致，见风险 R5）。",
+        "operationId": "updateTodo",
+        "x-apifox-folder": "03 待办",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "description": "待办 id", "schema": { "type": "integer", "format": "int32" }, "example": 10 }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TodoUpdateRequest" },
+              "examples": {
+                "markDone": { "summary": "标记完成", "value": { "status": true } },
+                "rename": { "summary": "只改标题", "value": { "title": "买菜（改）" } },
+                "clearDue": { "summary": "清空截止时间", "value": { "clearDue": true } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功（HTTP 200）；业务错误返回对应真实 4xx/5xx 状态码",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ResultTodo" },
+                "examples": {
+                  "success": { "summary": "成功", "value": { "code": 200, "message": "成功", "data": { "id": 10, "title": "买菜（改）", "content": "西红柿", "status": true, "dueAt": null, "createdAt": "2026-12-08T10:00:00", "updatedAt": "2026-12-08T11:00:00" } } },
+                  "noField": { "summary": "空对象 code=400", "value": { "code": 400, "message": "没有需要更新的字段", "data": null } },
+                  "conflict": { "summary": "clearDue 与 dueAt 同传 code=400", "value": { "code": 400, "message": "不能同时设置截止时间和清空标志", "data": null } },
+                  "blankTitle": { "summary": "标题传空串 code=400", "value": { "code": 400, "message": "标题不能为空", "data": null } },
+                  "notFound": { "summary": "不存在或不属于自己 code=404", "value": { "code": 404, "message": "待办事项不存在", "data": null } }
+                }
+              }
+            }
+          },
+          "401": { "description": "未登录 / token 失效", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ResultError" } } } }
+        }
+      },
+      "delete": {
+        "tags": ["待办"],
+        "summary": "删除待办",
+        "description": "不存在或不属于自己统一返回 code=404（不区分，避免探测他人数据）。",
+        "operationId": "deleteTodo",
+        "x-apifox-folder": "03 待办",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "description": "待办 id", "schema": { "type": "integer", "format": "int32" }, "example": 10 }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功（HTTP 200）；业务错误返回对应真实 4xx/5xx 状态码",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ResultVoid" },
+                "examples": {
+                  "success": { "summary": "成功", "value": { "code": 200, "message": "成功", "data": null } },
+                  "notFound": { "summary": "不存在/不属于自己 code=404", "value": { "code": 404, "message": "待办事项不存在", "data": null } },
+                  "badType": { "summary": "id 非数字 code=400", "value": { "code": 400, "message": "参数格式错误: id", "data": null } }
+                }
+              }
+            }
+          },
+          "401": { "description": "未登录 / token 失效", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ResultError" } } } }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT", "description": "请求头 Authorization: Bearer <token>，token 由 POST /api/auth/login 返回" }
+    },
+    "schemas": {
+      "LoginRequest": {
+        "type": "object",
+        "required": ["name", "password"],
+        "properties": {
+          "name": { "type": "string", "maxLength": 50, "description": "用户名，首尾空格会被 trim" },
+          "password": { "type": "string", "description": "明文密码，服务端用 BCrypt 比对" }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": ["name", "password"],
+        "properties": {
+          "name": { "type": "string", "maxLength": 50, "description": "用户名，唯一，首尾空格 trim" },
+          "password": { "type": "string", "minLength": 6, "maxLength": 64, "description": "密码，6-64 位" }
+        }
+      },
+      "UpdateNameRequest": {
+        "type": "object",
+        "required": ["name"],
+        "properties": { "name": { "type": "string", "maxLength": 50 } }
+      },
+      "UpdatePasswordRequest": {
+        "type": "object",
+        "required": ["oldPassword", "newPassword"],
+        "properties": {
+          "oldPassword": { "type": "string" },
+          "newPassword": { "type": "string", "minLength": 6, "maxLength": 64 }
+        }
+      },
+      "User": {
+        "type": "object",
+        "description": "用户信息。password 与 tokenVersion 永不返回。",
+        "properties": {
+          "id": { "type": "integer", "format": "int32" },
+          "name": { "type": "string", "description": "对应数据库 username 列" },
+          "createdTime": { "type": "string", "format": "date-time", "description": "yyyy-MM-ddTHH:mm:ss" },
+          "updatedTime": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Todo": {
+        "type": "object",
+        "description": "待办。userId 与 clearDue 永不返回。",
+        "properties": {
+          "id": { "type": "integer", "format": "int32" },
+          "title": { "type": "string", "description": "最长 100" },
+          "content": { "type": "string", "description": "最长 1000" },
+          "status": { "type": "boolean", "description": "false=未完成，true=已完成" },
+          "dueAt": { "type": "string", "format": "date-time", "nullable": true, "description": "截止时间，null 表示无" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "TodoCreateRequest": {
+        "type": "object",
+        "required": ["title", "content"],
+        "properties": {
+          "title": { "type": "string", "maxLength": 100 },
+          "content": { "type": "string", "maxLength": 1000 },
+          "dueAt": { "type": "string", "format": "date-time", "nullable": true, "description": "可选，格式 yyyy-MM-ddTHH:mm:ss" },
+          "status": { "type": "boolean", "description": "可传但无效，服务端强制 false" }
+        }
+      },
+      "TodoUpdateRequest": {
+        "type": "object",
+        "description": "所有字段可选，但至少传一个，否则 code=400「没有需要更新的字段」",
+        "properties": {
+          "title": { "type": "string", "maxLength": 100 },
+          "content": { "type": "string", "maxLength": 1000 },
+          "status": { "type": "boolean" },
+          "dueAt": { "type": "string", "format": "date-time", "nullable": true },
+          "clearDue": { "type": "boolean", "description": "true=清空 dueAt，不能与 dueAt 同传；仅请求字段，不回显" }
+        }
+      },
+      "TodoPage": {
+        "type": "object",
+        "properties": {
+          "total": { "type": "integer", "format": "int64", "description": "满足条件的总条数" },
+          "page": { "type": "integer", "description": "实际生效页码（已修正越界值）" },
+          "size": { "type": "integer", "description": "实际生效每页条数（已截断到 100）" },
+          "list": { "type": "array", "items": { "$ref": "#/components/schemas/Todo" } }
+        }
+      },
+      "ResultToken": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "integer", "example": 200 },
+          "message": { "type": "string", "example": "成功" },
+          "data": { "type": "string", "nullable": true, "description": "JWT 字符串" }
+        }
+      },
+      "ResultUser": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "integer", "example": 200 },
+          "message": { "type": "string", "example": "成功" },
+          "data": { "$ref": "#/components/schemas/User" }
+        }
+      },
+      "ResultTodo": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "integer", "example": 200 },
+          "message": { "type": "string", "example": "成功" },
+          "data": { "$ref": "#/components/schemas/Todo" }
+        }
+      },
+      "ResultTodoPage": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "integer", "example": 200 },
+          "message": { "type": "string", "example": "成功" },
+          "data": { "$ref": "#/components/schemas/TodoPage" }
+        }
+      },
+      "ResultVoid": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "integer", "example": 200 },
+          "message": { "type": "string", "example": "成功" },
+          "data": { "nullable": true, "example": null }
+        }
+      },
+      "ResultError": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "integer", "description": "业务错误码：400/401/403/404/405/409/500", "example": 400 },
+          "message": { "type": "string", "example": "参数错误" },
+          "data": { "nullable": true, "example": null }
+        }
+      }
+    }
+  },
+  "security": [{ "bearerAuth": [] }]
+}
